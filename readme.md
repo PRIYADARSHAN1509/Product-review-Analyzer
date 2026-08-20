@@ -114,3 +114,25 @@ Review: "This product is absolutely amazing!"
     Calculate Score
          ↓
     Classify Sentiment
+
+
+cd product-review-analyzer
+
+
+Step 3: Create Virtual Environment (Recommended)
+# Create virtual environment
+python -m venv venv
+
+# Activate it
+# On Windows:
+venv\Scripts\activate
+# On Mac/Linux:
+source venv/bin/activate
+
+Step 4: Install Dependencies
+pip install -r requirements.txt
+
+Step 5: Install Additional Packages
+# For visualizations
+pip install matplotlib wordcloud
+
