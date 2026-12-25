@@ -96,5 +96,43 @@ class TestReviewAnalyzer(unittest.TestCase):
         self.assertEqual(summary['negative'], 1)
         self.assertEqual(summary['neutral'], 1)
 
+class TestRegressions(unittest.TestCase):
+    """Cases that the original code got wrong."""
+    
+    def setUp(self):
+        self.analyzer = SentimentAnalyzer()
+    
+    def check(self, review, sentiment, score):
+        result = self.analyzer.analyze_sentiment(review)
+        self.assertEqual((result['sentiment'], result['score']),
+                         (sentiment, score), review)
+    
+    def test_negated_positive(self):
+        self.check("not good", "Negative", -1.0)
+        self.check("I do not recommend this", "Negative", -1.0)
+    
+    def test_negated_negative(self):
+        self.check("not bad", "Positive", 1.0)
+    
+    def test_contractions(self):
+        self.check("It isn't good", "Negative", -1.0)
+        self.check("It isn\u2019t good", "Negative", -1.0)
+    
+    def test_intensifier_counted_once(self):
+        self.check("very good", "Positive", 2.25)
+        self.check("not very good", "Negative", -1.0)
+    
+    def test_visualizer_method_used_by_main_exists(self):
+        import main
+        if main.HAS_VISUALIZER:
+            self.assertTrue(hasattr(main.Visualizer, 'generate_all'))
+    
+    def test_default_csv_exists(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, 'main.py'), encoding='utf-8') as f:
+            source = f.read()
+        self.assertIn('"review.csv"', source)
+        self.assertTrue(os.path.exists(os.path.join(here, 'review.csv')))
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
