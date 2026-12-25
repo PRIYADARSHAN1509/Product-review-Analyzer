@@ -64,6 +64,8 @@ class SentimentAnalyzer:
     def clean_text(self, text: str) -> str:
         """Clean text by removing special characters and extra spaces."""
         text = text.lower()
+        # Drop apostrophes first so "isn't" stays one word ("isnt")
+        text = re.sub(r"['’]", '', text)
         text = re.sub(r'[^a-zA-Z0-9\s]', ' ', text)
         text = ' '.join(text.split())
         return text
@@ -81,56 +83,36 @@ class SentimentAnalyzer:
         positive_found = []
         negative_found = []
         modifiers = []
-        negated_words = []
         
-        # Track negation context
-        i = 0
-        while i < len(words):
-            word = words[i]
-            
-            # Check for negation
-            if word in self.negations:
-                # Look at next 3 words for affected terms
-                for j in range(1, min(4, len(words) - i)):
-                    next_word = words[i + j]
-                    if next_word in self.positive_words:
-                        score -= 1.0
-                        negated_words.append(f"NOT({next_word})")
-                        modifiers.append(f"negation: {word} + {next_word}")
-                    elif next_word in self.negative_words:
-                        score += 1.0
-                        negated_words.append(f"NOT({next_word})")
-                        modifiers.append(f"negation: {word} + {next_word}")
-                i += 1
+        # Each sentiment word is scored exactly once, using the words before it
+        for i, word in enumerate(words):
+            if word in self.positive_words:
+                polarity = 1
+            elif word in self.negative_words:
+                polarity = -1
+            else:
                 continue
             
-            # Check for intensifier
-            intensity = 1.0
-            if word in self.intensifiers:
-                intensity = self.intensifiers[word]
-                if i + 1 < len(words):
-                    next_word = words[i + 1]
-                    if next_word in self.positive_words:
-                        score += 1.5 * intensity
-                        positive_found.append(f"{word} {next_word}")
-                        modifiers.append(f"intensified: {word} + {next_word}")
-                    elif next_word in self.negative_words:
-                        score -= 1.5 * intensity
-                        negative_found.append(f"{word} {next_word}")
-                        modifiers.append(f"intensified: {word} + {next_word}")
-                i += 1
-                continue
+            previous = words[i - 1] if i > 0 else None
+            intensifier = previous if previous in self.intensifiers else None
+            # A negation affects the next 3 words
+            negation = next((w for w in reversed(words[max(0, i - 3):i])
+                             if w in self.negations), None)
             
-            # Check for positive word
-            if word in self.positive_words and word not in negated_words:
-                score += 1.0
-                positive_found.append(word)
-            # Check for negative word
-            elif word in self.negative_words and word not in negated_words:
-                score -= 1.0
-                negative_found.append(word)
+            phrase = f"{intensifier} {word}" if intensifier else word
             
-            i += 1
+            if negation:
+                score -= polarity * 1.0
+                polarity = -polarity
+                phrase = f"{negation} {phrase}"
+                modifiers.append(f"negation: {negation} + {word}")
+            elif intensifier:
+                score += polarity * 1.5 * self.intensifiers[intensifier]
+                modifiers.append(f"intensified: {intensifier} + {word}")
+            else:
+                score += polarity * 1.0
+            
+            (positive_found if polarity > 0 else negative_found).append(phrase)
         
         # Determine sentiment category
         if score > 0.5:
